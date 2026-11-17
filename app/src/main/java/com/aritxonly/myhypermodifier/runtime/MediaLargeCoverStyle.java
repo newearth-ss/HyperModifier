@@ -31,6 +31,9 @@ final class MediaLargeCoverStyle {
         boolean requested = enabled && ((!ModuleSettings.inFullAod && "large_cover".equals(ModuleSettings.activeMediaPreset(false)))
                 || "large_cover".equals(ModuleSettings.activeMediaPreset(true)));
         if (!requested && TEXT.isEmpty() && COVERS.isEmpty()) return;
+        // The island background slot can be owned by another module; adopt its substitute id
+        // first so the island/shade split below stays correct.
+        IslandSurfaceAdoption.adopt(root);
         Resources resources = root.getResources();
         Ids ids = IDS.get(resources);
         String pkg = root.getContext().getPackageName();
@@ -47,7 +50,8 @@ final class MediaLargeCoverStyle {
         }
         View cover = find(root, ids.cover), image = find(root, ids.image);
         boolean mediaRoot = find(root, ids.background) != null || find(root, ids.islandBackground) != null;
-        boolean island = find(root, ids.islandBackground) != null;
+        boolean island = find(root, ids.islandBackground) != null
+                || IslandSurfaceAdoption.isIslandSurface(root);
         enabled = enabled && (island || !ModuleSettings.inFullAod)
                 && "large_cover".equals(ModuleSettings.activeMediaPreset(island));
         if (!enabled) {

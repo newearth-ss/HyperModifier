@@ -70,6 +70,12 @@ final class MediaPresetViewProperties {
 
     static void apply(View root) {
         MediaNotificationGlow.refresh(root);
+        // Resolve the surface before any preset decision: another module may have replaced the
+        // island background view, which used to make the island pass below read as the shade.
+        boolean islandSurface = IslandSurfaceAdoption.adopt(root);
+        if (IslandSurfaceAdoption.consumeRenamed(root)) {
+            IslandSurfaceAdoption.applyIslandBackgroundHeight(root);
+        }
         MediaLargeCoverStyle.apply(root);
         boolean enabled = enabledPreset();
         synchronized (ORIGINALS) {
@@ -95,7 +101,8 @@ final class MediaPresetViewProperties {
                     IDS.put(resources, ids);
                 }
             }
-            boolean island = ids.islandBackground != 0 && root.findViewById(ids.islandBackground) != null;
+            boolean island = islandSurface
+                    || (ids.islandBackground != 0 && root.findViewById(ids.islandBackground) != null);
             enabled = enabledPreset(island);
             if (selectedPreset(island)) {
                 if (island || (ids.background != 0 && root.findViewById(ids.background) != null)) {

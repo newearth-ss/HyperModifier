@@ -87,6 +87,14 @@ final class MediaConstraintCustomizer {
                     || (xml != null && !xml.trim().isEmpty())) {
                 int background = id(context, island ? "media_bg_view" : "media_bg");
                 setHeight(constraintSet, background, dp(context, heightDp));
+                // A replaced island background answers on media_bg until it is adopted; keep the
+                // height there too so the preset survives a substitute this pass did not adopt.
+                if (island) {
+                    int fallback = id(context, "media_bg");
+                    if (fallback != 0 && fallback != background) {
+                        setHeight(constraintSet, fallback, dp(context, heightDp));
+                    }
+                }
             }
             return;
         }

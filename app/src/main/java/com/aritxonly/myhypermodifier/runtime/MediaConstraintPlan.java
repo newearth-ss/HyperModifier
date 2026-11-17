@@ -19,6 +19,7 @@ import org.xmlpull.v1.XmlPullParser;
 /** Bounded, resource/configuration-scoped plans. Never retains a Context, View or Resources. */
 final class MediaConstraintPlan {
     private static final Map<Resources, ResourcePlans> CACHE = new WeakHashMap<>();
+    private static final Map<Resources, int[]> BACKGROUND_IDS = new WeakHashMap<>();
     private static final Plan INVALID = new Plan(new Target[0]);
     private static final Map<String, String> FIELDS = new HashMap<>();
     static {
@@ -65,23 +66,56 @@ final class MediaConstraintPlan {
         if (plan == INVALID) return false;
         Access access = ACCESS.get(set.getClass());
         if (access.getConstraint == null) return false;
+        // The island background id is rewritten to media_bg_view at compile time. Keep the
+        // original id in the plan as well: a surface whose background is replaced by another
+        // module answers on media_bg until the substitute is adopted, and a Constraint for an
+        // absent child is inert, so writing both never disturbs a stock tree.
+        int backgroundView = 0, background = 0;
+        if (island) {
+            int[] ids = backgroundIds(context);
+            background = ids[0];
+            backgroundView = ids[1];
+        }
         boolean changed = false;
         try {
             for (Target target : plan.targets) {
-                Object constraint = access.getConstraint.invoke(set, target.id);
-                if (constraint == null) continue;
-                Object layout = get(constraint, "layout");
-                for (Assignment value : target.values) put(layout, value.field, value.value);
-                if (target.visibility >= 0) {
-                    Object properties = get(constraint, "propertySet");
-                    put(properties, "visibility", target.visibility);
-                    put(properties, "mVisibilityMode", 0);
+                if (write(access, set, target, target.id)) changed = true;
+                if (backgroundView != 0 && target.id == backgroundView
+                        && background != 0 && background != backgroundView) {
+                    if (write(access, set, target, background)) changed = true;
                 }
-                changed = true;
             }
             return changed;
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return false;
+        }
+    }
+
+    private static boolean write(Access access, Object set, Target target, int id)
+            throws ReflectiveOperationException {
+        Object constraint = access.getConstraint.invoke(set, id);
+        if (constraint == null) return false;
+        Object layout = get(constraint, "layout");
+        for (Assignment value : target.values) put(layout, value.field, value.value);
+        if (target.visibility >= 0) {
+            Object properties = get(constraint, "propertySet");
+            put(properties, "visibility", target.visibility);
+            put(properties, "mVisibilityMode", 0);
+        }
+        return true;
+    }
+
+    /** {media_bg, media_bg_view}; ids never change for a Resources instance. */
+    private static int[] backgroundIds(Context context) {
+        Resources resources = context.getResources();
+        synchronized (CACHE) {
+            int[] ids = BACKGROUND_IDS.get(resources);
+            if (ids != null) return ids;
+            ids = new int[]{
+                    MediaConstraintCustomizer.id(context, "media_bg"),
+                    MediaConstraintCustomizer.id(context, "media_bg_view")};
+            BACKGROUND_IDS.put(resources, ids);
+            return ids;
         }
     }
 

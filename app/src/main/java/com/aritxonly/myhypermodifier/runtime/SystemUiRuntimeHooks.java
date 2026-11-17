@@ -754,7 +754,7 @@ final class SystemUiRuntimeHooks {
                                 RuntimeRefreshRegistry.PendingMediaConstraint pending = PENDING_MEDIA_CONSTRAINTS.get(chain.getThisObject());
                                 if (pending == null || pending.xmlId != xmlId) {
                                     PENDING_MEDIA_CONSTRAINTS.put(chain.getThisObject(),
-                                            new RuntimeRefreshRegistry.PendingMediaConstraint(context, xmlId));
+                                            new RuntimeRefreshRegistry.PendingMediaConstraint(context, xmlId, island));
                                 }
                             }
                             patchMediaConstraintSet(context, chain.getThisObject(), island);
@@ -773,11 +773,21 @@ final class SystemUiRuntimeHooks {
             module.hook(method).setId("media-constraint-set-apply")
                     .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                     .intercept(chain -> {
-                        Object result = chain.proceed();
                         RuntimeRefreshRegistry.PendingMediaConstraint pending;
                         synchronized (PENDING_MEDIA_CONSTRAINTS) {
                             pending = PENDING_MEDIA_CONSTRAINTS.get(chain.getThisObject());
                         }
+                        // The island set is shared with every other writer of media constraints,
+                        // and whichever write lands last is the one the player receives. Re-assert
+                        // the selected island preset immediately before the set is applied, so a
+                        // later rewrite of the same ConstraintSet cannot drop the layout.
+                        if (pending != null && pending.island) {
+                            Context pendingContext = pending.contextValue();
+                            if (pendingContext != null) {
+                                patchMediaConstraintSet(pendingContext, chain.getThisObject(), true);
+                            }
+                        }
+                        Object result = chain.proceed();
                         Object target = chain.getArg(0);
                         if (pending != null && target instanceof View) {
                             MediaPresetViewProperties.apply((View) target);

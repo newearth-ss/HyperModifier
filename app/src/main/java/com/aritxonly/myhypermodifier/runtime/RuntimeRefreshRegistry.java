@@ -317,13 +317,20 @@ final class RuntimeRefreshRegistry {
     static final class PendingMediaConstraint {
         private final WeakReference<Context> context;
         final int xmlId;
+        /** True when this set belongs to the Super Island media player. */
+        final boolean island;
         private final List<WeakReference<View>> targets = new ArrayList<>();
         private Method applyMethod;
         private final Set<View> queuedTargets = Collections.newSetFromMap(new WeakHashMap<>());
 
-        PendingMediaConstraint(Context context, int xmlId) {
+        PendingMediaConstraint(Context context, int xmlId, boolean island) {
             this.context = new WeakReference<>(context);
             this.xmlId = xmlId;
+            this.island = island;
+        }
+
+        Context contextValue() {
+            return context.get();
         }
 
         synchronized void addTarget(View target, Method method) {
